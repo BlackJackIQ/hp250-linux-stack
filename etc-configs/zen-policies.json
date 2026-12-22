@@ -1,0 +1,49 @@
+{
+  "policies": {
+    "DisableAppUpdate": true,
+    "DefaultSerialGuardSetting": 3,
+    "ExtensionSettings": {
+      "langpack-ru@firefox.mozilla.org": {
+        "installation_mode": "normal_installed",
+        "install_url": "https://addons.mozilla.org/firefox/downloads/file/5343909/russian_ru_language_pack-162.0.20261202.184225.xpi"
+      },
+      "uBlock0@raymondhill.net": {
+        "installation_mode": "normal_installed",
+        "install_url": "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
+      },
+      "keepassxc-browser@keepassxc.org": {
+        "installation_mode": "blocked"
+      }
+    },
+    "Preferences": {
+      "intl.locale.requested": {
+        "Value": "ru",
+        "Status": "user"
+      },
+      "media.av1.enabled": {
+        "Value": false,
+        "Status": "user"
+      },
+      "media.ffmpeg.vaapi.enabled": {
+        "Value": true,
+        "Status": "user"
+      },
+      "browser.cache.disk.enable": {
+        "Value": false,
+        "Status": "user"
+      },
+      "browser.cache.memory.enable": {
+        "Value": true,
+        "Status": "user"
+      },
+      "browser.cache.memory.capacity": {
+        "Value": 524288,
+        "Status": "user"
+      }
+    },
+    "RequestedLocales": [
+      "ru"
+    ],
+    "DontCheckDefaultBrowser": true
+  }
+}

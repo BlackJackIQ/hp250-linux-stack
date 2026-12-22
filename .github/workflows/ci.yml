@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  validate-installer:
+  validate-stack:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,14 +20,15 @@ jobs:
             echo "Checking $f"
             bash -n "$f"
           done
+          bash -n systemd/PKGBUILD
       - name: ShellCheck
         run: |
           shellcheck -S warning installer/*.sh
           shellcheck -S error kernel/*.sh
-      - name: Validate embedded Python blocks and HP 250 G6 hardware guards
+      - name: Validate Python AST, configs, units, hooks, patches, and HP 250 G6 guards
         run: |
           python3 - <<'PY'
-          import ast, pathlib, re
+          import ast, configparser, pathlib, re
 
           inst = pathlib.Path("installer/install.sh").read_text(encoding="utf-8")
           blocks = re.findall(r"python3 - <<'PY'\n(.*?)\nPY", inst, flags=re.S)
@@ -38,7 +39,6 @@ jobs:
           assert "bootctl install --no-variables" in inst, "missing Insyde F.72 --no-variables guard"
           assert 'ATTR{queue/iostats}="0", ATTR{queue/read_ahead_kb}="128"' in inst, "missing iostats ordering"
 
-          # Ensure kernel options and scripts never carry incompatible flags
           for p in sorted(pathlib.Path("installer").glob("*.sh")):
               text = p.read_text(encoding="utf-8")
               assert "i8042.noaux" not in text, f"i8042.noaux breaks SynPS/2 touchpad ({p})"
@@ -46,5 +46,36 @@ jobs:
               assert "| head" not in text, f"| head causes SIGPIPE under pipefail ({p})"
               assert not re.search(r"umount.*\|\|\s*true", text), f"masked umount failure ({p})"
 
-          print("All syntax, Python AST, and HP 250 G6 hardware guards passed.")
+          root = pathlib.Path("etc-configs")
+          services = sorted(root.glob("*.service"))
+          assert services, "no systemd service units in etc-configs/"
+          for unit in services:
+              cp = configparser.ConfigParser(interpolation=None, strict=False)
+              cp.read(unit, encoding="utf-8")
+              assert "Service" in cp, f"missing [Service] in {unit}"
+          hooks = sorted(root.glob("*.hook"))
+          assert hooks, "no pacman hooks in etc-configs/"
+          for hook in hooks:
+              cp = configparser.ConfigParser(interpolation=None, strict=False)
+              cp.read(hook, encoding="utf-8")
+              assert "Trigger" in cp and "Action" in cp, f"invalid pacman hook {hook}"
+          rules = sorted(root.glob("*.rules"))
+          assert rules, "no udev rules in etc-configs/"
+          for r in rules:
+              text = r.read_text(encoding="utf-8")
+              assert "==" in text or "=" in text, f"empty udev rule {r}"
+          sysctls = sorted(root.glob("*.conf"))
+          assert sysctls, "no sysctl/config files in etc-configs/"
+          efi_cfg = root / "hp250-efi.cfg.example"
+          assert efi_cfg.is_file(), "missing etc-configs/hp250-efi.cfg.example"
+          efi_txt = efi_cfg.read_text(encoding="utf-8")
+          assert "<ROOT-PARTUUID>" in efi_txt, "hp250-efi.cfg.example must sanitize PARTUUID"
+          assert "efi=noruntime" in efi_txt and "psmouse.synaptics_intertouch=1" in efi_txt
+
+          print(f"Validated {len(services)} services, {len(hooks)} hooks, {len(rules)} udev rules, {len(sysctls)} confs, and HP 250 G6 guards.")
           PY
+          for p in systemd/*.patch; do
+            [ -f "$p" ] || continue
+            echo "Checking patch $p"
+            git apply --stat "$p" >/dev/null
+          done

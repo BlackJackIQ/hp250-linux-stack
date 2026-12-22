@@ -1,0 +1,14 @@
+[Unit]
+Description=HP 250 G6 Native Rust RFKill Policy
+DefaultDependencies=no
+After=systemd-udev-trigger.service
+Before=NetworkManager.service bluetooth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/hp250-early rfkill
+TimeoutSec=15s
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+[Unit]
+Description=HP 250 G6 Save Backlight Level on Shutdown
+DefaultDependencies=no
+RequiresMountsFor=/var/lib/hp250-early
+After=local-fs.target
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true
+ExecStop=/usr/local/bin/hp250-early shutdown
+TimeoutSec=10s
+
+[Install]
+WantedBy=sysinit.target

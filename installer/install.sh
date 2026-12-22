@@ -14,7 +14,7 @@ fi
 
 TARGET_DISK=""
 HP250_USER="${HP250_USER:-arch}"
-HP250_HOSTNAME="${HP250_HOSTNAME:-hp250g6}"
+HP250_HOSTNAME="${HP250_HOSTNAME:-hp250}"
 HP250_TIMEZONE="${HP250_TIMEZONE:-Europe/Dublin}"
 HP250_REGDOM="${HP250_REGDOM:-IE}"
 SSH_PUBKEY=""
@@ -29,7 +29,7 @@ usage() {
 Usage: install.sh [options]
   --disk /dev/sdX        Target block device (auto-detected if omitted)
   --user <name>          Admin username (default: local.env HP250_USER or "arch")
-  --hostname <name>      System hostname (default: local.env HP250_HOSTNAME or "hp250g6")
+  --hostname <name>      System hostname (default: local.env HP250_HOSTNAME or "hp250")
   --timezone <tz>        Timezone (default: Europe/Dublin)
   --regdom <cc>          Wi-Fi regulatory domain ISO code (default: IE)
   --ssh-pubkey <path>    Public key file for authorized_keys (default: ./authorized_keys)

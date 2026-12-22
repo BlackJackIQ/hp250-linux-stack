@@ -1,0 +1,11 @@
+[Unit]
+Description=HP 250 G6 Hardware Tuning (RAPL 15W Guard)
+After=systemd-modules-load.service multi-user.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/hp250-hw-tune
+TimeoutSec=10s
+
+[Install]
+WantedBy=multi-user.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target

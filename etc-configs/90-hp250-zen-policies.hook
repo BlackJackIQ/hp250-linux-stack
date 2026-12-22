@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = zen-twilight-bin
+
+[Action]
+Description = Синхронизация русской локализации и policies.json для Zen Twilight...
+When = PostTransaction
+Exec = /usr/bin/install -m 0644 /etc/hp250/zen-policies.json /opt/zen-twilight-bin/distribution/policies.json

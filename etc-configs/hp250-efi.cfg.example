@@ -1,0 +1,3 @@
+kernel=\vmlinuz-linux-hp250g6-2xz15es
+fallback=\EFI\systemd\systemd-bootx64.efi
+options=root=PARTUUID=<ROOT-PARTUUID> ro rootwait rootfstype=ext4 iommu=pt quiet loglevel=2 nowatchdog zswap.enabled=0 cpuidle.governor=teo init_on_alloc=0 init_on_free=0 audit=0 tsc=reliable clocksource=tsc efi=noruntime psmouse.synaptics_intertouch=1

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # HP 250 G6 (2XZ15ES, Board 832E, Pentium N4200 / Goldmont) Bespoke Kernel Builder
-# Package: linux-hp250g6-2xz15es (cross-built in RAM on UX581GV, deployed over SSH)
+# Package: linux-hp250g6 (cross-built in RAM on UX581GV, deployed over SSH)
 # Modes:
 #   ./build-hp250g6-kernel.sh                              -> combat build (-march=goldmont, ThinLTO, BORE, BBRv3)
 #   ./build-hp250g6-kernel.sh --pass2a                     -> instrumented AutoFDO + dbg build
@@ -128,7 +128,7 @@ repls = [
     (': "${_autofdo_profile_name:=}"', f': "${{_autofdo_profile_name:={afdo_name}}}"'),
     (': "${_propeller:=no}"', f': "${{_propeller:={prop_on}}}"'),
     (': "${_propeller_profiles:=no}"', f': "${{_propeller_profiles:={prop_prof}}}"'),
-    ('export KBUILD_BUILD_HOST=cachyos', 'export KBUILD_BUILD_HOST=hp250g6'),
+    ('export KBUILD_BUILD_HOST=cachyos', 'export KBUILD_BUILD_HOST=hp250'),
     ('make "${BUILD_FLAGS[@]}" LSMOD="${_localmodcfg_path}" localmodconfig',
      'yes "" | make "${BUILD_FLAGS[@]}" LSMOD="${_localmodcfg_path}" localmodconfig >/dev/null'),
     ('make "${BUILD_FLAGS[@]}" prepare\n    yes "" | make "${BUILD_FLAGS[@]}" config >/dev/null',
@@ -173,7 +173,7 @@ else:
 s = _sub1(
     s,
     r'^if _is_lto_kernel && \[ "\$_use_lto_suffix" = "yes"\s*\]; then[\s\S]*?^fi',
-    '_pkgsuffix=hp250g6-2xz15es',
+    '_pkgsuffix=hp250g6',
     '_pkgsuffix block',
 )
 s = _sub1(
@@ -374,10 +374,10 @@ fi
 
 export PKGDEST="/tmp/hp250g6-pkgdest"
 mkdir -p "$PKGDEST"
-rm -f "$PKGDEST"/linux-hp250g6-2xz15es-*.pkg.tar.zst
+rm -f "$PKGDEST"/linux-hp250g6-*.pkg.tar.zst
 
 cleanup_build() {
-  rm -rf "/tmp/hp250g6-makepkg/linux-hp250g6-2xz15es"
+  rm -rf "/tmp/hp250g6-makepkg/linux-hp250g6"
 }
 trap cleanup_build EXIT
 
@@ -394,7 +394,7 @@ updpkgsums
 
 # Stage 1: prepare() only + strict .config audit
 ionice -c 2 -n 6 nice -n 10 makepkg -o -s --noconfirm --cleanbuild
-SRC_BASE="$BUILDDIR/linux-hp250g6-2xz15es"
+SRC_BASE="$BUILDDIR/linux-hp250g6"
 CFG="$(find "$SRC_BASE/src" -mindepth 2 -maxdepth 2 -name .config -print -quit)"
 [[ -f "$CFG" ]] || { echo "ERROR: no prepared .config under $SRC_BASE/src" >&2; exit 1; }
 
@@ -480,11 +480,11 @@ resolve_one_pkg() {
   printf '%s\n' "${matches[0]}"
 }
 
-PKG_MAIN="$(resolve_one_pkg "$PKGDEST/linux-hp250g6-2xz15es-[0-9]*.pkg.tar.zst")"
-PKG_HDR="$(resolve_one_pkg "$PKGDEST/linux-hp250g6-2xz15es-headers-[0-9]*.pkg.tar.zst")"
+PKG_MAIN="$(resolve_one_pkg "$PKGDEST/linux-hp250g6-[0-9]*.pkg.tar.zst")"
+PKG_HDR="$(resolve_one_pkg "$PKGDEST/linux-hp250g6-headers-[0-9]*.pkg.tar.zst")"
 PKGS_TO_INST=("$PKG_MAIN" "$PKG_HDR")
 if [[ "$BUILD_DBG" == "yes" ]]; then
-  PKG_DBG="$(resolve_one_pkg "$PKGDEST/linux-hp250g6-2xz15es-dbg-[0-9]*.pkg.tar.zst")"
+  PKG_DBG="$(resolve_one_pkg "$PKGDEST/linux-hp250g6-dbg-[0-9]*.pkg.tar.zst")"
   PKGS_TO_INST+=("$PKG_DBG")
 fi
 
