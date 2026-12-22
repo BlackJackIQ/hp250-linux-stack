@@ -135,6 +135,8 @@ repls = [
      'make "${BUILD_FLAGS[@]}" olddefconfig >/dev/null\n    make "${BUILD_FLAGS[@]}" prepare'),
     ('make -C tools/bpf/bpftool vmlinux.h feature-clang-bpf-co-re=1',
      'grep -q "^CONFIG_DEBUG_INFO_BTF=y" .config && make -C tools/bpf/bpftool vmlinux.h feature-clang-bpf-co-re=1 || true'),
+    ("depends+=(clang llvm lld 'pahole>=1:1.32-2')",
+     "depends+=(clang llvm lld)"),
 ]
 
 def _sub1(src, pat, repl, desc):
