@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-installer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bash syntax check (bash -n)
+        run: |
+          for f in installer/*.sh; do
+            echo "Checking $f"
+            bash -n "$f"
+          done
+      - name: ShellCheck (warning severity)
+        run: shellcheck -S warning installer/*.sh
+      - name: Validate embedded Python blocks and HP 250 G6 hardware guards
+        run: |
+          python3 - <<'PY'
+          import ast, pathlib, re
+
+          inst = pathlib.Path("installer/install.sh").read_text(encoding="utf-8")
+          blocks = re.findall(r"python3 - <<'PY'\n(.*?)\nPY", inst, flags=re.S)
+          assert len(blocks) == 2, f"expected 2 embedded Python blocks, found {len(blocks)}"
+          for idx, block in enumerate(blocks, 1):
+              ast.parse(block, filename=f"install.sh:pyblock{idx}")
+
+          assert "bootctl install --no-variables" in inst, "missing Insyde F.72 --no-variables guard"
+          assert 'ATTR{queue/iostats}="0", ATTR{queue/read_ahead_kb}="128"' in inst, "missing iostats ordering"
+
+          # Ensure kernel options and scripts never carry incompatible flags
+          for p in sorted(pathlib.Path("installer").glob("*.sh")):
+              text = p.read_text(encoding="utf-8")
+              assert "i8042.noaux" not in text, f"i8042.noaux breaks SynPS/2 touchpad ({p})"
+              assert "cachyos-v3" not in text, f"x86-64-v3 incompatible with N4200 Goldmont ({p})"
+              assert "| head" not in text, f"| head causes SIGPIPE under pipefail ({p})"
+              assert not re.search(r"umount.*\|\|\s*true", text), f"masked umount failure ({p})"
+
+          print("All syntax, Python AST, and HP 250 G6 hardware guards passed.")
+          PY

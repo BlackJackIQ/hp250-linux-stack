@@ -1,0 +1,11 @@
+.hp250_ed25519*
+*.key
+*.pem
+local.env
+authorized_keys
+.known_hosts
+*.iso
+*.sha256sum
+*.sha512sum
+*.log
+__pycache__/
