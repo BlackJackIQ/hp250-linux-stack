@@ -424,7 +424,7 @@ cat > /mnt/boot/loader/entries/arch.conf <<EOF
 title   Arch Linux (HP 250 G6)
 linux   /vmlinuz-linux
 initrd  /initramfs-linux.img
-options root=PARTUUID=${ROOT_PARTUUID} ro rootwait rootfstype=ext4 iommu=pt efi=noruntime quiet loglevel=2 nowatchdog zswap.enabled=0 cpuidle.governor=teo init_on_alloc=0 init_on_free=0 audit=0 tsc=reliable clocksource=tsc
+options root=PARTUUID=${ROOT_PARTUUID} ro rootwait rootfstype=ext4 iommu=pt efi=noruntime psmouse.synaptics_intertouch=1 quiet loglevel=2 nowatchdog zswap.enabled=0 cpuidle.governor=teo init_on_alloc=0 init_on_free=0 audit=0 tsc=reliable clocksource=tsc
 EOF
 
 log "Applying ported UX581GV system tuning for HP 250 G6..."

@@ -1,0 +1,1 @@
+# Verified Kconfig dependency-forced symbols for linux-hp250g6-2xz15es

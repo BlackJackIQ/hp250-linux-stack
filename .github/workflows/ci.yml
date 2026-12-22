@@ -16,12 +16,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Bash syntax check (bash -n)
         run: |
-          for f in installer/*.sh; do
+          for f in installer/*.sh kernel/*.sh; do
             echo "Checking $f"
             bash -n "$f"
           done
-      - name: ShellCheck (warning severity)
-        run: shellcheck -S warning installer/*.sh
+      - name: ShellCheck
+        run: |
+          shellcheck -S warning installer/*.sh
+          shellcheck -S error kernel/*.sh
       - name: Validate embedded Python blocks and HP 250 G6 hardware guards
         run: |
           python3 - <<'PY'
