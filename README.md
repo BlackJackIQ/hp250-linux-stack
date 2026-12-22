@@ -56,9 +56,9 @@ bash installer/install.sh --dry-run
 
 ## Roadmap (1:1 Mirror of `ux581-*` / `linux-ux581gv`)
 
-Naming scheme matches UX581GV: short family prefix `hp250g6-*` for repos/tools, exact silicon revision `linux-hp250g6-n4200` for the kernel (`Board 832E / Pentium N4200 / Apollo Lake`).
+Naming scheme matches UX581GV: short family prefix `hp250g6-*` for repos/tools, exact SKU revision `linux-hp250g6-2xz15es` for the kernel (`2XZ15ES / Board 832E / Pentium N4200 / Apollo Lake`, without the regional `#ACB` keyboard suffix).
 
-- **`linux-hp250g6-n4200`** (`7.4.x`) — Custom kernel builder (`BORE + PREEMPT_LAZY + Clang ThinLTO + AutoFDO + Propeller + CONFIG_RUST=y + -march=goldmont`, embedded `intel-ucode/06-5c-09`, trimmed to the 11 PCI / 3 USB devices)
+- **`linux-hp250g6-2xz15es`** (`7.4.x`) — Custom kernel builder (`BORE + PREEMPT_LAZY + Clang ThinLTO + AutoFDO + Propeller + CONFIG_RUST=y + -march=goldmont`, embedded `intel-ucode/06-5c-09`, trimmed to the 11 PCI / 3 USB devices)
 - **`systemd-hp250g6`** — Trimmed 2-pass GCC PGO native `systemd` (`-march=goldmont`)
 - **`hp250g6-efi`** — Minimal `no_std` Rust `BOOTX64.EFI` fallback bootloader (avoids Insyde `F.72` NVRAM/Runtime quirks)
 - **`hp250g6-rs`** — Native Rust runtime (`hp250g6-coredump`, `hp250g6-early`, `hp250g6-rt`, `hp250g6-ops`, `target-cpu=goldmont`, PGO + LLVM BOLT)
