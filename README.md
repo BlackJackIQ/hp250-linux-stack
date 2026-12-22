@@ -54,9 +54,11 @@ bash installer/install.sh --dry-run
 - **Network & Time:** `Quad9` DNS-over-TLS (`systemd-resolved`), `BBR + FQ`, Wi-Fi powersave off (`iwlwifi power_save=0`, `iwlmvm power_scheme=1`), IPv6 tempaddr privacy, `chrony` with 5 NTS sources and NetworkManager online/offline dispatcher.
 - **Desktop:** Minimal GNOME 51 Wayland, `LIBVA_DRIVER_NAME=iHD`, `adw-gtk3-dark`, `Ubuntu` fonts, `ru`/`us` layouts, GDM autologin, passwordless `sudo`/`polkit` for `wheel`, `journald 64M`, `paccache -rk0` pacman hook.
 
-## Roadmap (1:1 Mirror of `ux581-*`)
+## Roadmap (1:1 Mirror of `ux581-*` / `linux-ux581gv`)
 
-- **`linux-hp250g6`** (`7.4.x`) — Custom kernel builder (`BORE + PREEMPT_LAZY + Clang ThinLTO + AutoFDO + Propeller + CONFIG_RUST=y + -march=goldmont`, embedded `intel-ucode/06-5c-09`, trimmed to the 11 PCI / 3 USB devices)
+Naming scheme matches UX581GV: short family prefix `hp250g6-*` for repos/tools, exact silicon revision `linux-hp250g6-n4200` for the kernel (`Board 832E / Pentium N4200 / Apollo Lake`).
+
+- **`linux-hp250g6-n4200`** (`7.4.x`) — Custom kernel builder (`BORE + PREEMPT_LAZY + Clang ThinLTO + AutoFDO + Propeller + CONFIG_RUST=y + -march=goldmont`, embedded `intel-ucode/06-5c-09`, trimmed to the 11 PCI / 3 USB devices)
 - **`systemd-hp250g6`** — Trimmed 2-pass GCC PGO native `systemd` (`-march=goldmont`)
 - **`hp250g6-efi`** — Minimal `no_std` Rust `BOOTX64.EFI` fallback bootloader (avoids Insyde `F.72` NVRAM/Runtime quirks)
 - **`hp250g6-rs`** — Native Rust runtime (`hp250g6-coredump`, `hp250g6-early`, `hp250g6-rt`, `hp250g6-ops`, `target-cpu=goldmont`, PGO + LLVM BOLT)
