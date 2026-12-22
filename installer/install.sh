@@ -336,7 +336,7 @@ PACKAGES=(
   dosfstools e2fsprogs sudo openssh networkmanager chrony wireless-regdb
   zram-generator pacman-contrib git base-devel ripgrep jaq python
   mesa vulkan-intel intel-media-driver libva-utils
-  pipewire pipewire-alsa pipewire-pulse wireplumber gst-plugin-pipewire
+  pipewire pipewire-alsa pipewire-pulse pipewire-jack wireplumber gst-plugin-pipewire
   gst-plugins-good gst-plugins-bad gst-libav rtkit
   bluez bluez-utils
   gdm gnome-shell gnome-session gnome-settings-daemon gnome-control-center
@@ -414,16 +414,17 @@ arch-chroot /mnt bootctl install --no-variables
 install -d -m 755 /mnt/boot/loader/entries
 cat > /mnt/boot/loader/loader.conf <<'EOF'
 default arch.conf
-timeout 1
+timeout 0
 console-mode max
 editor no
 EOF
 # Preserve PS/2 auxiliary channel: HP 250 G6 touchpad is SynPS/2 on i8042/serio1.
+# efi=noruntime prevents Insyde F.72 EFI Runtime Services page faults/taint.
 cat > /mnt/boot/loader/entries/arch.conf <<EOF
 title   Arch Linux (HP 250 G6)
 linux   /vmlinuz-linux
 initrd  /initramfs-linux.img
-options root=PARTUUID=${ROOT_PARTUUID} ro rootwait rootfstype=ext4 iommu=pt quiet loglevel=2 nowatchdog zswap.enabled=0 cpuidle.governor=teo init_on_alloc=0 init_on_free=0 audit=0 tsc=reliable clocksource=tsc
+options root=PARTUUID=${ROOT_PARTUUID} ro rootwait rootfstype=ext4 iommu=pt efi=noruntime quiet loglevel=2 nowatchdog zswap.enabled=0 cpuidle.governor=teo init_on_alloc=0 init_on_free=0 audit=0 tsc=reliable clocksource=tsc
 EOF
 
 log "Applying ported UX581GV system tuning for HP 250 G6..."
@@ -463,6 +464,7 @@ cat > /mnt/etc/NetworkManager/conf.d/10-dns.conf <<'EOF'
 [main]
 dns=none
 rc-manager=unmanaged
+systemd-resolved=false
 EOF
 
 cat > /mnt/etc/NetworkManager/conf.d/20-wifi-powersave.conf <<'EOF'
@@ -568,6 +570,7 @@ cat > /mnt/etc/modprobe.d/nowatchdog.conf <<'EOF'
 blacklist iTCO_wdt
 blacklist iTCO_vendor_support
 blacklist sp5100_tco
+blacklist wdat_wdt
 EOF
 
 cat > /mnt/etc/modprobe.d/hp250-wifi.conf <<'EOF'
@@ -746,9 +749,11 @@ for psk_file in sorted(iwd_dir.glob("*.psk")):
         "key-mgmt=wpa-psk\n"
         f"psk={psk}\n\n"
         "[ipv4]\n"
-        "method=auto\n\n"
+        "method=auto\n"
+        "ignore-auto-dns=true\n\n"
         "[ipv6]\n"
         "method=auto\n"
+        "ignore-auto-dns=true\n"
     )
     out_path.write_text(content, encoding="utf-8")
     os.chmod(out_path, 0o600)
