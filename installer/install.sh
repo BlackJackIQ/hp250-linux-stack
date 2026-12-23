@@ -145,13 +145,31 @@ if [[ -n "$SSH_PUBKEY" && ! -s "$SSH_PUBKEY" ]]; then
   die "SSH public key file not found or empty: $SSH_PUBKEY"
 fi
 
-detect_target_disk() {
-  local script_pk="" archiso_pk="" line dev type rm tran model
-  script_pk="$(findmnt -no PKNAME -T "$SCRIPT_DIR" 2>/dev/null || true)"
-  if [[ -d /run/archiso/bootmnt ]]; then
-    archiso_pk="$(findmnt -no PKNAME -T /run/archiso/bootmnt 2>/dev/null || true)"
-  fi
+# True if the disk holds the installer, the Live ISO, or any filesystem mounted outside /mnt.
+# findmnt has no PKNAME column; `lsblk -s` walks up to the disk, also through /dev/mapper/ventoy.
+disk_in_use() {
+  local disk path src chain mounts mp
+  disk="$(readlink -f "$1")"
+  for path in "$SCRIPT_DIR" /run/archiso/bootmnt; do
+    [[ -d "$path" ]] || continue
+    src="$(findmnt -nvo SOURCE -T "$path")" || die "cannot determine which device holds $path."
+    [[ "$src" == /dev/* ]] || continue
+    chain="$(lsblk -nlspo NAME "$src")" || die "cannot determine which disk holds $path ($src)."
+    if grep -xF -- "$disk" <<< "$chain" >/dev/null; then
+      return 0
+    fi
+  done
+  mounts="$(lsblk -nlo MOUNTPOINTS "$disk")" || die "cannot read mount points of $disk."
+  while IFS= read -r mp; do
+    if [[ -n "$mp" && "$mp" != /mnt && "$mp" != /mnt/* ]]; then
+      return 0
+    fi
+  done <<< "$mounts"
+  return 1
+}
 
+detect_target_disk() {
+  local line dev type rm tran model
   local -a candidates=()
   local -a preferred=()
   while IFS= read -r line; do
@@ -162,12 +180,7 @@ detect_target_disk() {
     model="$(lsblk -dno MODEL "$dev" 2>/dev/null || true)"
     [[ "$rm" == "0" ]] || continue
     [[ "$tran" == "sata" || "$tran" == "nvme" ]] || continue
-    local base
-    base="$(basename "$dev")"
-    if [[ -n "$script_pk" && "$base" == "$script_pk" ]]; then
-      continue
-    fi
-    if [[ -n "$archiso_pk" && "$base" == "$archiso_pk" ]]; then
+    if disk_in_use "$dev"; then
       continue
     fi
     candidates+=("$dev")
@@ -199,9 +212,8 @@ if [[ ! -b "$TARGET_DISK" ]]; then
 fi
 
 # Guard against wiping the disk hosting the installer itself.
-SCRIPT_PKNAME="$(findmnt -no PKNAME -T "$SCRIPT_DIR" 2>/dev/null || true)"
-if [[ -n "$SCRIPT_PKNAME" && "$(basename "$TARGET_DISK")" == "$SCRIPT_PKNAME" ]]; then
-  die "refusing to wipe the disk hosting this installer ($TARGET_DISK)."
+if disk_in_use "$TARGET_DISK"; then
+  die "refusing to wipe $TARGET_DISK: it hosts this installer or has mounted filesystems."
 fi
 
 TARGET_MODEL="$(lsblk -dno MODEL "$TARGET_DISK" 2>/dev/null || true)"
@@ -441,7 +453,6 @@ install -d -m 755 \
   /mnt/etc/systemd/system.conf.d \
   /mnt/etc/systemd/user.conf.d \
   /mnt/etc/pacman.d/hooks \
-  /mnt/etc/bluetooth/main.conf.d \
   /mnt/etc/dconf/profile \
   /mnt/etc/dconf/db/local.d \
   /mnt/etc/polkit-1/rules.d \
@@ -611,10 +622,9 @@ When = PostTransaction
 Exec = /usr/bin/paccache -rk0
 EOF
 
-cat > /mnt/etc/bluetooth/main.conf.d/10-hp250.conf <<'EOF'
-[Policy]
-AutoEnable=false
-EOF
+# bluetoothd reads only main.conf (no main.conf.d drop-ins).
+sed -i -E 's/^#?AutoEnable=.*/AutoEnable=false/' /mnt/etc/bluetooth/main.conf
+grep -q '^AutoEnable=false$' /mnt/etc/bluetooth/main.conf || die "bluetooth AutoEnable check failed"
 
 cat > /mnt/etc/environment <<'EOF'
 LIBVA_DRIVER_NAME=iHD
@@ -662,6 +672,14 @@ elif [[ "$AUTO_YES" == "no" ]]; then
 else
   # Allow SSH PubkeyAuthentication with UsePAM yes while disabling password login.
   arch-chroot /mnt usermod -p '*' "$HP250_USER"
+  # No password can unlock the session, so do not let GNOME lock it (Win+L, lid close).
+  cat > /mnt/etc/dconf/db/local.d/02-hp250-no-password <<'EOF'
+[org/gnome/desktop/screensaver]
+lock-enabled=false
+
+[org/gnome/desktop/lockdown]
+disable-lock-screen=true
+EOF
 fi
 
 printf '%%wheel ALL=(ALL:ALL) NOPASSWD: ALL\n' > /mnt/etc/sudoers.d/10-wheel-nopasswd
@@ -798,7 +816,8 @@ echo "User:        $HP250_USER (GDM autologin, passwordless sudo)"
 echo "Hostname:    $HP250_HOSTNAME"
 if [[ "$PASSWORD_SET" == "no" ]]; then
   echo "Note:        No password set (key-only SSH + GDM autologin)."
-  echo "             Set one later with: passwd $HP250_USER"
+  echo "             Screen lock is disabled. To set a password and enable the lock:"
+  echo "             sudo passwd $HP250_USER && sudo rm /etc/dconf/db/local.d/02-hp250-no-password && sudo dconf update"
 fi
 echo "Bootloader:  /boot/EFI/BOOT/BOOTX64.EFI (no NVRAM writes)"
 echo "Log file:    /tmp/hp250-install.log"
