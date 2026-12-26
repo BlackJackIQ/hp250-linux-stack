@@ -1,8 +1,14 @@
+[![hp250-linux-stack: a budget laptop, set up from one USB stick](.github/cover.webp)](https://blackjackiq.github.io)
+
 # hp250-linux-stack
+
+Boot an HP 250 G6 from a USB stick and this installer sets up Arch Linux with GNOME, a kernel built for its Pentium processor, and settings that suit a small machine. From power button to desktop services takes 10.8 seconds.
 
 [![CI](https://github.com/BlackJackIQ/hp250-linux-stack/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackJackIQ/hp250-linux-stack/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/BlackJackIQ/hp250-linux-stack)](https://github.com/BlackJackIQ/hp250-linux-stack/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+## Technical overview
 
 Bespoke Arch Linux + GNOME 51 (Wayland) low-level OS stack and unattended bare-metal installer for **HP 250 G6 (`2XZ15ES` / board `832E`, Insyde BIOS `F.72`, Pentium N4200 Apollo Lake, Intel HD 505, `16 GiB`, `128 GB` SanDisk SATA SSD)**.
 
