@@ -1,61 +1,55 @@
-[![hp250-linux-stack: a budget laptop, set up from one USB stick](.github/cover.webp)](https://blackjackiq.github.io)
-
 # hp250-linux-stack
 
-Boot an HP 250 G6 from a USB stick and this installer sets up Arch Linux with GNOME, a kernel built for its Pentium processor, and settings that suit a small machine. From power button to desktop services takes 10.8 seconds.
+Boot an HP 250 G6 from a USB stick, and this installer sets up Arch Linux with GNOME. The repository also has a kernel built for its Pentium processor, and settings that suit a small machine. From power button to desktop services takes 10.8 seconds.
 
-[![CI](https://github.com/BlackJackIQ/hp250-linux-stack/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackJackIQ/hp250-linux-stack/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/BlackJackIQ/hp250-linux-stack)](https://github.com/BlackJackIQ/hp250-linux-stack/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+## The installer erases the whole disk
 
-## Technical overview
+It finds the internal SSD itself, shows what is on it and asks you to type `YES` before it writes anything. With `--yes` it does not ask.
 
-Bespoke Arch Linux + GNOME 51 (Wayland) low-level OS stack and unattended bare-metal installer for **HP 250 G6 (`2XZ15ES` / board `832E`, Insyde BIOS `F.72`, Pentium N4200 Apollo Lake, Intel HD 505, `16 GiB`, `128 GB` SanDisk SATA SSD)**.
+It can set up other 64-bit UEFI laptops as well. There it installs the firmware and video drivers for Intel, AMD and NVIDIA, and leaves out the settings that exist only for the quirks of the HP. I have installed it on the HP only, so a report from another laptop is welcome.
 
-Symmetric port of [`BlackJackIQ/ux581-linux-stack`](https://github.com/BlackJackIQ/ux581-linux-stack) — tailored strictly to `-march=goldmont` (no AVX/AVX2) with zero `archinstall` prompts. See [CHANGELOG.md](CHANGELOG.md) for release history.
-
-## Components
-
-1. **Unattended Bare-Metal Installer (`installer/`):**
-   - `hp.sh` — Interactive Ventoy USB launcher (`Live SSH` / `Full Install` / `Dry-Run`).
-   - `live-ssh.sh` — Brings up Wi-Fi via `iwd`, installs `authorized_keys`, enables key-only `sshd`, and prints the LAN IPv4 address.
-   - `install.sh` — Partitions GPT (`1G` FAT32 ESP + `ext4 fast_commit,orphan_file`), enforces `bootctl install --no-variables` (Insyde `F.72` NVRAM guard), migrates Live ISO `iwd` profiles to `NetworkManager`, preserves `SynPS/2` / `RMI4` touchpad, and installs tuned defaults.
-
-2. **Custom Linux `7.4.0-1-hp250g6-2xz15es` Kernel Builder (`kernel/`):**
-   - Uses `-march=goldmont` (`x86-64-v2`), `BORE`, `PREEMPT_LAZY`, `TEO` cpuidle, embedded `intel-ucode`, trimmed to the exact hardware modules (`hp250g6-modprobed.db`, `hp250g6-config-known-ok.txt`), `tainted=0`.
-   - Kernel family keeps the `hp250g6` identifier (`linux-hp250g6-2xz15es`), while userspace tooling/repos/hostname use the shorter `hp250` prefix.
-
-3. **Pure Goldmont 2-Pass GCC PGO `systemd 262.3-3.10` (`systemd/`):**
-   - Arch `core/systemd` `PKGBUILD` + Arch device-access groups patch compiled for Goldmont (`-Db_pgo=generate` → live profiling → `-Db_pgo=use`, fallback hostname `hp250`, `-hp250` version tag, `systemd-boot` EFI kept safely on `b_pgo=off`).
-   - Verified post-reboot on real `N4200` hardware: `0` failed system/user units, `userdbctl` healthy, `graphical.target` reached in **`2.572s`** userspace (`5.137s` firmware + **`123ms`** loader + `2.977s` kernel + `2.573s` userspace = **`10.811s`** total).
-
-4. **Live Hardware & System Configs (`etc-configs/`):**
-   - Exported live configs: `hp250-{backlight-save,early-hw,early-sysctl,hw-tune}.service`, `61-hp250-sata-fast.rules` (`queue/iostats=0` before `queue/read_ahead_kb=128`), `66-hp250-backlight.rules`, `80-hp250-hw.rules` (`RAPL PL1/PL2 15W`), `90-hp250-coredump.conf` (`hp250-coredump`), `99-hp250-net-vm.conf` (`BBR + FQ`, IPv6 privacy), `hp250-mm.conf` (`mTHP`), `hp250-{wifi,audio}.conf`, `90-hp250-zen-policies.hook`, `95-hp250-clean-pkgcache.hook`, and sanitized `hp250-efi.cfg.example` (`PARTUUID=<ROOT-PARTUUID>`).
-
-## Quick Start (Dry-Run & Syntax Check)
+Start with a dry run. It checks the laptop, the disk and the network and changes nothing:
 
 ```bash
 bash installer/install.sh --dry-run
-bash -n installer/*.sh kernel/*.sh systemd/PKGBUILD
 ```
 
-Boot the Arch Linux Live ISO on the HP 250 G6 (`F9` Boot Menu → Ventoy) and launch:
+## Install
+
+Copy `installer/` to a USB stick next to the Arch Linux live image, boot the live image (`F9` opens the boot menu on this laptop) and run:
 
 ```bash
-mkdir -p /u && mount -o ro LABEL=UX581_USB /u && bash /u/hp.sh
+bash installer/hp.sh
 ```
 
-## Hardware Warning
+The menu can turn on Wi-Fi and SSH, run the full installation, or do the dry run.
 
-Engineered specifically for the **HP 250 G6 (`2XZ15ES` / board `832E`, Insyde BIOS `F.72`, Pentium N4200 Apollo Lake)**. Do **not** install `x86-64-v3` (`cachyos-v3`) binaries, do **not** pass `i8042.noaux` (breaks the `SynPS/2` / `RMI4` touchpad), and do **not** write EFI NVRAM variables without `efi=noruntime` and `--no-variables`.
+## What is inside
 
-## Related Repositories
+- `installer/` partitions the disk, installs Arch Linux with GNOME, carries the Wi-Fi networks over from the live image and sets up the boot menu without touching the firmware settings, because writing them breaks this BIOS.
+- `kernel/` builds Linux 7.4 for the Pentium N4200 with only the drivers this laptop has.
+- `systemd/` builds `systemd` 262 for the same processor, trained on a run on the laptop itself.
+- `etc-configs/` holds the system settings: units, udev rules, sysctl, sound, Wi-Fi and pacman hooks.
 
-- [`BlackJackIQ/hp250-rs`](https://github.com/BlackJackIQ/hp250-rs) — Native Goldmont Rust runtime (`hp250-coredump`, `hp250-early`, `hp250-hw-tune`, `hp250-health`, `hp250-why`).
-- [`BlackJackIQ/hp250-efi`](https://github.com/BlackJackIQ/hp250-efi) — Minimal `10.5 KiB` zero-dependency `no_std` Rust UEFI bootloader (`hp250-bootx64.efi`).
-- [`BlackJackIQ/hp250-gnome-shell-51`](https://github.com/BlackJackIQ/hp250-gnome-shell-51) — Four single-screen GNOME Shell 51 ESM extensions (`hp250-*@local`).
-- [`BlackJackIQ/ux581-linux-stack`](https://github.com/BlackJackIQ/ux581-linux-stack) — Upstream ASUS UX581GV stack.
+Where the 10.8 seconds go: 5.1 s firmware, 0.1 s bootloader, 3.0 s kernel, 2.6 s services.
+
+Version history is in [CHANGELOG.md](CHANGELOG.md).
+
+## Good to know
+
+- The Pentium N4200 has no AVX, so packages built for `x86-64-v3` do not run on it.
+- The kernel option `i8042.noaux` switches off the touchpad of this laptop.
+- This BIOS (Insyde F.72) needs `efi=noruntime`.
+
+## Related
+
+- [hp250-rs](https://github.com/BlackJackIQ/hp250-rs), the system programs
+- [hp250-efi](https://github.com/BlackJackIQ/hp250-efi), the bootloader
+- [hp250-gnome-shell-51](https://github.com/BlackJackIQ/hp250-gnome-shell-51), the desktop extensions
+- [ux581-linux-stack](https://github.com/BlackJackIQ/ux581-linux-stack), the same work for an ASUS ZenBook Pro Duo
 
 ## License
 
-MIT License — see [LICENSE](LICENSE).
+My own files are under [MIT](LICENSE). `systemd/` starts from the Arch Linux package and keeps its licenses, listed in [systemd/README.md](systemd/README.md).
+
+Written together with Claude and tested on the laptop itself.

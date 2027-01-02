@@ -125,12 +125,13 @@ if [[ "$PRODUCT_NAME" == *UX581* ]]; then
   die "refusing to run on ASUS UX581 hardware ($PRODUCT_NAME)."
 fi
 
-if [[ "$PRODUCT_NAME" != *"HP 250 G6"* ]]; then
-  log "WARNING: DMI product_name is '$PRODUCT_NAME', expected 'HP 250 G6'."
-  if [[ "$DRY_RUN" == "no" && "$AUTO_YES" == "no" ]]; then
-    read -r -p "Continue anyway? Type YES: " hw_confirm
-    [[ "$hw_confirm" == "YES" ]] || die "aborted by user."
-  fi
+# Any 64-bit UEFI machine will do. What exists only for the quirks of this one model
+# (its firmware, touchpad and sound driver) is left out on the others.
+IS_HP250="no"
+if [[ "$PRODUCT_NAME" == *"HP 250 G6"* ]]; then
+  IS_HP250="yes"
+else
+  log "'$PRODUCT_NAME' is not an HP 250 G6: full firmware set, no model-specific settings."
 fi
 
 if [[ ! "$HP250_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
@@ -267,7 +268,7 @@ if [[ "$DRY_RUN" == "yes" ]]; then
   if check_network; then
     net_status="online"
   fi
-  echo "=== HP 250 G6 INSTALL DRY RUN ==="
+  echo "=== INSTALL DRY RUN ==="
   echo "Hardware:    $PRODUCT_NAME"
   echo "Target disk: $TARGET_DISK ($TARGET_SIZE, ${TARGET_MODEL:-unknown})"
   echo "User:        $HP250_USER"
@@ -275,8 +276,8 @@ if [[ "$DRY_RUN" == "yes" ]]; then
   echo "Timezone:    $HP250_TIMEZONE"
   echo "Regdom:      $HP250_REGDOM"
   echo "SSH pubkey:  ${SSH_PUBKEY:-none (PasswordAuthentication will stay enabled)}"
-  echo "Bootloader:  systemd-boot (bootctl install --no-variables, Insyde F.72 guard)"
-  echo "Kernel opts: SynPS/2 touchpad preserved, standard x86_64 Arch repos (Goldmont)"
+  echo "Bootloader:  systemd-boot"
+  echo "HP 250 G6:   $IS_HP250 (settings for this model)"
   echo "Network:     $net_status"
   exit 0
 fi
@@ -344,10 +345,10 @@ sed -i -E 's/^#?ParallelDownloads.*/ParallelDownloads = 8/; s/^#Color$/Color/' /
 
 # Standard x86_64 Arch packages only (Pentium N4200 / Goldmont has no AVX/AVX2).
 PACKAGES=(
-  base linux linux-firmware-intel intel-ucode mkinitcpio lz4
+  base linux mkinitcpio lz4
   dosfstools e2fsprogs sudo openssh networkmanager chrony wireless-regdb
   zram-generator pacman-contrib git base-devel ripgrep jaq python
-  mesa vulkan-intel intel-media-driver libva-utils
+  mesa libva-utils
   pipewire pipewire-alsa pipewire-pulse pipewire-jack wireplumber gst-plugin-pipewire
   gst-plugins-good gst-plugins-bad gst-libav rtkit
   bluez bluez-utils
@@ -358,6 +359,15 @@ PACKAGES=(
   adw-gtk-theme wl-clipboard noto-fonts noto-fonts-cjk noto-fonts-emoji
   ttf-ubuntu-font-family terminus-font telegram-desktop
 )
+
+if [[ "$IS_HP250" == "yes" ]]; then
+  PACKAGES+=(linux-firmware-intel intel-ucode vulkan-intel intel-media-driver)
+else
+  PACKAGES+=(
+    linux-firmware sof-firmware intel-ucode amd-ucode
+    vulkan-intel vulkan-radeon vulkan-nouveau intel-media-driver
+  )
+fi
 
 log "Installing base Arch Linux + GNOME 51 via pacstrap..."
 pacstrap -K /mnt "${PACKAGES[@]}"
@@ -398,13 +408,14 @@ install -d -m 755 /mnt/etc/conf.d
 printf 'WIRELESS_REGDOM="%s"\n' "$HP250_REGDOM" > /mnt/etc/conf.d/wireless-regdom
 sed -i -E 's/^#?ParallelDownloads.*/ParallelDownloads = 8/; s/^#Color$/Color/' /mnt/etc/pacman.conf
 
-log "Configuring mkinitcpio (i915 + lz4)..."
-python3 - <<'PY'
-import pathlib, re
+log "Configuring mkinitcpio..."
+IS_HP250="$IS_HP250" python3 - <<'PY'
+import os, pathlib, re
 
 p = pathlib.Path("/mnt/etc/mkinitcpio.conf")
 text = p.read_text(encoding="utf-8")
-text = re.sub(r"^MODULES=\(.*\)$", "MODULES=(i915)", text, flags=re.M)
+if os.environ["IS_HP250"] == "yes":
+    text = re.sub(r"^MODULES=\(.*\)$", "MODULES=(i915)", text, flags=re.M)
 text = re.sub(
     r"^HOOKS=\(.*\)$",
     "HOOKS=(base udev autodetect microcode modconf kms keyboard keymap consolefont block filesystems fsck)",
@@ -418,11 +429,16 @@ else:
 p.write_text(text, encoding="utf-8")
 PY
 
-grep -q '^MODULES=(i915)' /mnt/etc/mkinitcpio.conf || die "mkinitcpio MODULES check failed"
+[[ "$IS_HP250" == "no" ]] || grep -q '^MODULES=(i915)' /mnt/etc/mkinitcpio.conf || die "mkinitcpio MODULES check failed"
 grep -q '^COMPRESSION="lz4"' /mnt/etc/mkinitcpio.conf || die "mkinitcpio COMPRESSION check failed"
 
-log "Installing systemd-boot without NVRAM writes (Insyde F.72 guard)..."
-arch-chroot /mnt bootctl install --no-variables
+if [[ "$IS_HP250" == "yes" ]]; then
+  log "Installing systemd-boot without NVRAM writes (Insyde F.72 guard)..."
+  arch-chroot /mnt bootctl install --no-variables
+else
+  log "Installing systemd-boot..."
+  arch-chroot /mnt bootctl install
+fi
 install -d -m 755 /mnt/boot/loader/entries
 cat > /mnt/boot/loader/loader.conf <<'EOF'
 default arch.conf
@@ -430,16 +446,23 @@ timeout 0
 console-mode max
 editor no
 EOF
-# Preserve PS/2 auxiliary channel: HP 250 G6 touchpad is SynPS/2 on i8042/serio1.
-# efi=noruntime prevents Insyde F.72 EFI Runtime Services page faults/taint.
+if [[ "$IS_HP250" == "yes" ]]; then
+  BOOT_TITLE="Arch Linux (HP 250 G6)"
+  # Preserve PS/2 auxiliary channel: HP 250 G6 touchpad is SynPS/2 on i8042/serio1.
+  # efi=noruntime prevents Insyde F.72 EFI Runtime Services page faults/taint.
+  BOOT_OPTIONS="iommu=pt efi=noruntime psmouse.synaptics_intertouch=1 quiet loglevel=2 nowatchdog zswap.enabled=0 cpuidle.governor=teo init_on_alloc=0 init_on_free=0 audit=0 tsc=reliable clocksource=tsc"
+else
+  BOOT_TITLE="Arch Linux"
+  BOOT_OPTIONS="quiet loglevel=3 zswap.enabled=0"
+fi
 cat > /mnt/boot/loader/entries/arch.conf <<EOF
-title   Arch Linux (HP 250 G6)
+title   ${BOOT_TITLE}
 linux   /vmlinuz-linux
 initrd  /initramfs-linux.img
-options root=PARTUUID=${ROOT_PARTUUID} ro rootwait rootfstype=ext4 iommu=pt efi=noruntime psmouse.synaptics_intertouch=1 quiet loglevel=2 nowatchdog zswap.enabled=0 cpuidle.governor=teo init_on_alloc=0 init_on_free=0 audit=0 tsc=reliable clocksource=tsc
+options root=PARTUUID=${ROOT_PARTUUID} ro rootwait rootfstype=ext4 ${BOOT_OPTIONS}
 EOF
 
-log "Applying ported UX581GV system tuning for HP 250 G6..."
+log "Applying system settings..."
 install -d -m 755 \
   /mnt/etc/systemd/resolved.conf.d \
   /mnt/etc/NetworkManager/conf.d \
@@ -584,6 +607,7 @@ blacklist sp5100_tco
 blacklist wdat_wdt
 EOF
 
+if [[ "$IS_HP250" == "yes" ]]; then
 cat > /mnt/etc/modprobe.d/hp250-wifi.conf <<'EOF'
 options iwlwifi power_save=0
 options iwlmvm power_scheme=1
@@ -593,6 +617,7 @@ cat > /mnt/etc/modprobe.d/hp250-audio.conf <<'EOF'
 options snd-intel-dspcfg dsp_driver=1
 options snd_hda_intel power_save=0
 EOF
+fi
 
 cat > /mnt/etc/systemd/journald.conf.d/10-hp250-size.conf <<'EOF'
 [Journal]
@@ -809,7 +834,7 @@ sync
 
 echo ""
 echo "============================================================"
-echo "HP 250 G6 ARCH LINUX + GNOME 51 INSTALL COMPLETE"
+echo "ARCH LINUX + GNOME 51 INSTALL COMPLETE"
 echo "============================================================"
 echo "Target disk: $TARGET_DISK (ESP: $ESP_PART, Root: $ROOT_PART)"
 echo "User:        $HP250_USER (GDM autologin, passwordless sudo)"
@@ -819,7 +844,7 @@ if [[ "$PASSWORD_SET" == "no" ]]; then
   echo "             Screen lock is disabled. To set a password and enable the lock:"
   echo "             sudo passwd $HP250_USER && sudo rm /etc/dconf/db/local.d/02-hp250-no-password && sudo dconf update"
 fi
-echo "Bootloader:  /boot/EFI/BOOT/BOOTX64.EFI (no NVRAM writes)"
+echo "Bootloader:  systemd-boot, /boot/EFI/BOOT/BOOTX64.EFI"
 echo "Log file:    /tmp/hp250-install.log"
 echo "Next step:   reboot (remove the USB flash drive after shutdown)"
 echo "============================================================"

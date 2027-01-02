@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased — 2026-12-23
+- Installer: it now works on other laptops too. Anything that is not an HP 250 G6 gets the full firmware set and the video drivers for Intel, AMD and NVIDIA, without the settings made for the HP.
+- README: plain words, and a clear warning that the installer erases the whole disk.
+- `systemd/README.md` lists where those files come from and their licenses.
 - Installer: the target disk is refused if it holds the installer, the Live ISO (also through Ventoy) or any mounted filesystem.
 - Installer: Bluetooth `AutoEnable=false` is written to `main.conf`, because `bluetoothd` does not read `main.conf.d`.
 - Installer: passwordless setups no longer lock the screen with no way to unlock it.
